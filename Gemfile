@@ -93,7 +93,13 @@ gem "bootsnap", require: false
 gem "thruster", require: false
 
 # Use Active Storage variants [https://guides.rubyonrails.org/active_storage_overview.html#transforming-images]
-gem "image_processing", "~> 1.2"
+gem "image_processing", "~> 2.0", ">= 2.0.3"
+# Declared directly: image_processing 2 no longer brings ruby-vips. Without the gem,
+# Active Storage silently skips Vips.block_untrusted, its guard against hostile image
+# files. 2.2.1 is the first version that has it. `require: false` stays: ruby-vips
+# binds libvips at require time, so boot would die on a machine without the library.
+# Guarded by test/lib/vips_dependency_test.rb.
+gem "ruby-vips", ">= 2.2.1", "< 3", require: false
 
 group :development, :test do
   # See https://guides.rubyonrails.org/debugging_rails_applications.html#debugging-with-the-debug-gem
