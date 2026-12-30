@@ -74,7 +74,16 @@ class EmailHandoff::VerifierTest < ActiveSupport::TestCase
   end
 
   test "refuses an HMAC assertion keyed with the public key" do
-    token = JWT.encode(hub_claims("arya@example.com"), hub_public_pem, "HS256")
+    # The attacker's token, built by hand: HS256, with the hub's PUBLIC key as
+    # the HMAC secret. jwt 3.3.1 and later refuse to encode one (the fix for its
+    # algorithm-confusion advisory), and an attacker does not sign with our gem.
+    segments = [ { alg: "HS256", typ: "JWT" }, hub_claims("arya@example.com") ].map do |part|
+      Base64.urlsafe_encode64(part.to_json, padding: false)
+    end
+    signature = OpenSSL::HMAC.digest("SHA256", hub_public_pem, segments.join("."))
+    token = [ *segments, Base64.urlsafe_encode64(signature, padding: false) ].join(".")
+
+    assert_equal "HS256", JWT.decode(token, nil, false).last["alg"]
     assert_equal :bad_algorithm, verify(token).reason
   end
 
